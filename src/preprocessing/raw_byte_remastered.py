@@ -13,7 +13,7 @@ BYTES_PER_OUTPUT_COLUMN = ROW_WIDTH // OUTPUT_SIZE # for resizing
 
 
 def _read_row_blocks(stream, file_size, chunk_size=65536):
-    pending = bytearray()
+    pending = bytearray() # bytes waiting to be processed
     remaining = file_size
 
     while remaining > 0:
@@ -53,8 +53,8 @@ def _read_row_blocks(stream, file_size, chunk_size=65536):
 def _accumulate_block(
     block,
     valid_bytes,
-    first_source_row,  # first row of block of file
-    source_height,  # total row of file (count pad row)
+    first_source_row,  # index of first row in block
+    source_height,  # total row of entire file (count pad row)
     weighted_sums,
     valid_areas,
 ):
@@ -68,7 +68,7 @@ def _accumulate_block(
     group_sums = byte_groups.sum(axis=2, dtype=np.int64)  # sum bytes value for each group
     group_counts = np.full_like(group_sums, BYTES_PER_OUTPUT_COLUMN)  # write 4 into each group
 
-    if valid_bytes < len(block):
+    if valid_bytes < len(block): # if block have no padding, skip
         valid_in_last_row = valid_bytes - (rows_in_block - 1) * ROW_WIDTH
         # all rows before the last row contains real bytes
 
@@ -80,34 +80,40 @@ def _accumulate_block(
         # keep 4 for full groups, last group = leftover_byte
 
 
-    source_rows = first_source_row + np.arange(rows_in_block, dtype=np.int64) # current block
-    source_tops = source_rows * OUTPUT_SIZE # top line
-    source_bottoms = source_tops + OUTPUT_SIZE # bottom line
+    source_rows = first_source_row + np.arange(rows_in_block, dtype=np.int64) # indices of all rows in this block
+    source_tops = source_rows * OUTPUT_SIZE # top bound of block
+    source_bottoms = source_tops + OUTPUT_SIZE # bottom bound of block
 
     for output_row in range(OUTPUT_SIZE):
         output_top = output_row * source_height
         output_bottom = output_top + source_height
-
-        # Tìm phần giao giữa hàng đích và khối đang xử lý.
-        # Tính phần giao của từng hàng nguồn với hàng đích.
+        # find top and bot bound of curr output_row
+        # each output row has height source_height
+        
         overlap_tops = np.maximum(source_tops, output_top)
         overlap_bottoms = np.minimum(source_bottoms, output_bottom)
-        overlap_heights = np.maximum(overlap_bottoms - overlap_tops, 0)
+        # find where each rows overlap
 
-        # Đổi chỉ số hàng của toàn file thành chỉ số trong block.
-        # Mặt nạ dưới đây đánh dấu vị trí trong block dựa vào phần giao
-        # đã tính từ tọa độ toàn file. True chọn hàng có đóng góp.
+        overlap_heights = np.maximum(overlap_bottoms - overlap_tops, 0)
+        # if negative: means no overlap => use 0
+
         contributing_rows = overlap_heights > 0
         if not contributing_rows.any():
             continue
+        # select source rows with positive overlap, skip if not overlap
 
-        # Áp cùng trọng số chiều dọc cho cả 64 nhóm trên một hàng.
         row_weights = overlap_heights[contributing_rows, None]
+        # selected heights is a column array, each height will multiply all 64 groups of its source row.
+
         weighted_values = group_sums[contributing_rows] * row_weights
         weighted_counts = group_counts[contributing_rows] * row_weights
+        # multiply byte sums by the weight of the overlapping part
+        # multiply valid-byte counts by the weight of the overlapping part
 
         weighted_sums[output_row] += weighted_values.sum(axis=0)
         valid_areas[output_row] += weighted_counts.sum(axis=0)
+        # Sum across the selected source rows, keeping 64 separate columns.
+        # Add this block's results to the current output row.
 
 
 def stream_to_raw_byte(stream, file_size, chunk_size=65536):

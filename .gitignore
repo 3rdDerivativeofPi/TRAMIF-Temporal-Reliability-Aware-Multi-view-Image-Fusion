@@ -251,3 +251,6 @@ reports/
 
 # training logs
 runs/
+
+# output
+output/

@@ -225,7 +225,7 @@ data/raw/
 data/processed/
 data/images/
 data/cache/
-data/derived/
+data/dataset_3_views/
 
 
 # Large sample-level derived manifests

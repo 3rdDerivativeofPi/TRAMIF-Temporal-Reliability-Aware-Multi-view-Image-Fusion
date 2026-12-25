@@ -33,6 +33,8 @@ Thư mục này phải chứa trực tiếp `rawbyte/`, `entropy/` và `sbsmi/`.
 
 ## Chọn view và chạy lại
 
+Mỗi view chạy đủ 35 epoch theo cấu hình mặc định. AdamW bắt đầu với learning rate 0,001. Sau mỗi epoch, `CosineAnnealingLR` giảm learning rate theo đường cosine và đưa về 0 sau epoch cuối. Cột `lr` trong log ghi giá trị đã dùng cho epoch đó. Macro-F1 trên validation chỉ dùng để chọn checkpoint tốt nhất.
+
 - Muốn train riêng SBSMI, đặt `views: [sbsmi]`. Cả hai file Python đều dùng danh sách này.
 - Nếu đã train xong Raw Byte, đặt `views: [entropy, sbsmi]` để chạy hai view còn lại. Đổi lại thành `views: [rawbyte, entropy, sbsmi]` trước khi xuất dự đoán cho cả ba.
 - Nếu một trong các checkpoint đã tồn tại, script dừng trước khi train để tránh ghi đè. Muốn train lại từ đầu, đổi `output_dir` sang thư mục mới như `outputs/run_02`. Giữ nguyên đường dẫn đó khi inference. Script chưa hỗ trợ tiếp tục từ epoch đang dở.

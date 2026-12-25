@@ -99,11 +99,10 @@ def train_view(view, config, splits, classes, device, class_weights):
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=config["learning_rate"], weight_decay=config["weight_decay"]
     )
-    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer,
-        mode="max",
-        factor=config["scheduler_factor"],
-        patience=config["scheduler_patience"],
+        T_max=config["epochs"],
+        eta_min=0.0,
     )
 
     use_amp = device.type == "cuda" and config["mixed_precision"]
@@ -147,10 +146,8 @@ def train_view(view, config, splits, classes, device, class_weights):
                     "seed": seed,
                 }, checkpoint)
 
-            # Scheduler và early stopping cùng theo dõi Macro-F1 trên validation.
-            scheduler.step(macro_f1)
-            if epoch - best_epoch >= config["early_stopping_patience"]:
-                break
+            # Cập nhật LR một lần cuối mỗi epoch, độc lập với điểm validation.
+            scheduler.step()
 
     print(f"Best epoch {best_epoch}, macro-F1 {best_f1:.4f} -> {checkpoint}")
 

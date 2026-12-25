@@ -226,6 +226,8 @@ data/processed/
 data/images/
 data/cache/
 data/dataset_3_views/
+/dataset_3_views/
+/dataset_3_views.zip
 
 
 # Large sample-level derived manifests
@@ -254,3 +256,5 @@ runs/
 
 # output
 output/
+/training/outputs/
+/training/run_*/

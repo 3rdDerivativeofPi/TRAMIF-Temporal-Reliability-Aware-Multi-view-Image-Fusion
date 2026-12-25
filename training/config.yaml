@@ -1,0 +1,20 @@
+# Các đường dẫn tương đối tính từ thư mục gốc của repo.
+dataset_root: dataset_3_views
+metadata: data/manifests/top10_bodmas_metadata.csv
+output_dir: training/outputs
+
+views: [rawbyte, entropy, sbsmi]
+class_weight: true  # Cả ba view dùng chung trọng số lớp tính từ tập train.
+batch_size: 64
+epochs: 100
+learning_rate: 0.001
+weight_decay: 0.0001
+scheduler_patience: 5
+scheduler_factor: 0.5
+early_stopping_patience: 15
+seed: 42
+num_workers: 0
+mixed_precision: true
+
+# Chỉ bật khi đã chốt thí nghiệm. Cờ này chỉ ảnh hưởng đến inference.
+include_test: false

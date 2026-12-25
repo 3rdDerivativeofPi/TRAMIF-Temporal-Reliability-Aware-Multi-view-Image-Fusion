@@ -1,0 +1,6 @@
+# Python 3.12. See README.md for CPU and CUDA installation.
+numpy==2.5.5
+pillow==13.0.0
+PyYAML==6.0.5
+scikit-learn==1.10.0
+torch==2.8.0

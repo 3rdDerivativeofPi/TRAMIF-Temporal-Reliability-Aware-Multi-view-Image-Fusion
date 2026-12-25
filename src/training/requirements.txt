@@ -1,4 +1,4 @@
-# Python 3.12. The Windows launcher selects the CPU or CUDA build.
+# Python 3.12. See README.md for the CUDA and CPU options.
 numpy==2.5.5
 pillow==13.0.0
 PyYAML==6.0.5

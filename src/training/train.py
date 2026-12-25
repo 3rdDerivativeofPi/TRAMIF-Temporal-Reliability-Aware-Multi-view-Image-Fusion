@@ -2,13 +2,19 @@
 
 import csv
 import random
+import sys
 from collections import Counter
+from pathlib import Path
 from time import perf_counter
 
 import numpy as np
 import torch
 from sklearn.metrics import f1_score
 from torch import nn
+
+# Thêm gốc repo khi chạy riêng train.py bằng nút Run Python File.
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src.models.malsbslcnet import MalSBSLCNet
 from src.training.dataset import load_config, make_loader, read_metadata

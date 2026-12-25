@@ -1,9 +1,15 @@
 """Xuất logits và embedding để thử các cách fusion mà không cần chạy lại CNN."""
 
+import sys
 from hashlib import sha256
+from pathlib import Path
 
 import numpy as np
 import torch
+
+# Thêm gốc repo khi chạy riêng inference.py bằng nút Run Python File.
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src.models.malsbslcnet import MalSBSLCNet
 from src.training.dataset import load_config, make_loader, read_metadata

@@ -2,15 +2,24 @@
 
 Mỗi view có một model riêng. Cả ba đọc nhãn từ `data/manifests/top10_bodmas_metadata.csv` và dùng chung thứ tự 10 họ malware.
 
-## Chạy trên Windows 10/11 x64
+## Chạy trong VS Code
 
-1. Giải nén bộ ảnh của nhóm vào `data/dataset_3_views/` hoặc `dataset_3_views/` ở gốc repo.
-2. Trong `src/training/`, bấm đúp **[run_training.bat](run_training.bat)**. Chương trình train lần lượt Raw Byte, Entropy và SBSMI.
-3. Khi train xong, bấm đúp **[run_inference.bat](run_inference.bat)** để xuất logits và embedding cho train và validation. Nếu đã có checkpoint của các view cần dùng, bạn có thể chạy ngay bước này.
+1. Mở thư mục gốc TRAMIF bằng **File → Open Folder**. Cài extension **Python** của Microsoft nếu chưa có.
+2. Nhấn `Ctrl+Shift+P` → **Python: Select Interpreter** và chọn môi trường đã cài các gói trong [requirements.txt](requirements.txt). Trên Windows, nếu dùng môi trường của dự án, chọn `.venv\Scripts\python.exe`.
+3. Giải nén bộ ảnh vào `data/dataset_3_views/` hoặc `dataset_3_views/` ở gốc repo. Kiểm tra [config.yaml](config.yaml) trước khi chạy.
+4. Mở [train.py](train.py) và bấm **▶ Run Python File** ở góc trên bên phải. Script train lần lượt các view. Dòng `Device` cho biết máy đang dùng GPU hay CPU.
+5. Sau khi train xong, mở [inference.py](inference.py) và bấm **▶ Run Python File** để xuất logits và embedding. Nếu đã có đủ checkpoint trong `output_dir`, có thể chạy thẳng bước này.
 
-Lần đầu cần Internet và vài GB trống cho PyTorch. Hai nút dùng chung [\_run.cmd](_run.cmd). File này tự chuẩn bị Python 3.12 và các gói trong [requirements.txt](requirements.txt) qua uv. Nếu máy chưa có uv trong PATH, script tải bản Windows x64 từ GitHub của Astral, kiểm tra SHA-256 rồi giải nén vào `%LOCALAPPDATA%\TRAMIF`. Không cần mở PowerShell hay tự tạo môi trường Python.
+### Cài thư viện lần đầu trên máy mới
 
-Dòng `Device` khi train cho biết model đang chạy trên thiết bị nào. Nếu không phát hiện driver NVIDIA phù hợp, script chọn bản PyTorch cho CPU. Train trên CPU sẽ chậm hơn.
+Nếu chưa có môi trường, dùng **Python: Create Environment** trong VS Code, chọn **Venv** và Python 3.12. Mở terminal mới ở gốc repo với môi trường vừa chọn. Ví dụ cài PyTorch cho GPU NVIDIA hỗ trợ CUDA 12.8 và các thư viện còn lại
+
+```text
+python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install -r src/training/requirements.txt
+```
+
+Nếu chỉ dùng CPU, thay `cu128` bằng `cpu`. Nếu gặp `ModuleNotFoundError`, kiểm tra lại interpreter ở thanh trạng thái VS Code.
 
 ## Đặt dữ liệu ở đâu?
 
@@ -24,7 +33,7 @@ Thư mục này phải chứa trực tiếp `rawbyte/`, `entropy/` và `sbsmi/`.
 
 ## Chọn view và chạy lại
 
-- Muốn train riêng SBSMI, đặt `views: [sbsmi]`. Cả hai nút đều dùng danh sách này.
+- Muốn train riêng SBSMI, đặt `views: [sbsmi]`. Cả hai file Python đều dùng danh sách này.
 - Nếu đã train xong Raw Byte, đặt `views: [entropy, sbsmi]` để chạy hai view còn lại. Đổi lại thành `views: [rawbyte, entropy, sbsmi]` trước khi xuất dự đoán cho cả ba.
 - Nếu một trong các checkpoint đã tồn tại, script dừng trước khi train để tránh ghi đè. Muốn train lại từ đầu, đổi `output_dir` sang thư mục mới như `outputs/run_02`. Giữ nguyên đường dẫn đó khi inference. Script chưa hỗ trợ tiếp tục từ epoch đang dở.
 - Chỉ bật `include_test: true` sau khi chốt thí nghiệm. Lần chạy inference tiếp theo sẽ xuất cả ba tập và ghi đè các file `.npz` cùng tên. Cờ này không thay đổi dữ liệu training.

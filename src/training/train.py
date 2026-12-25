@@ -1,4 +1,4 @@
-"""Train một MalSBSLCNet cho mỗi view, chọn checkpoint theo Macro-F1 trên validation."""
+"""Train một MalSBSLCNet cho mỗi view và lưu trọng số ở epoch cuối."""
 
 import csv
 import random
@@ -83,6 +83,10 @@ def validate(model, loader, criterion, device):
 
 
 def train_view(view, config, splits, classes, device, class_weights):
+    epochs = config["epochs"]
+    if epochs < 1:
+        raise ValueError("epochs must be at least 1")
+
     # Đặt lại seed để thứ tự chạy các view không ảnh hưởng đến khởi tạo model.
     seed = config["seed"]
     random.seed(seed)
@@ -101,7 +105,7 @@ def train_view(view, config, splits, classes, device, class_weights):
     )
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer,
-        T_max=config["epochs"],
+        T_max=epochs,
         eta_min=0.0,
     )
 
@@ -111,14 +115,12 @@ def train_view(view, config, splits, classes, device, class_weights):
     output = config["output_dir"]
     checkpoint = output / "checkpoints" / f"{view}.pth"
     log_path = output / "logs" / f"{view}.csv"
-    best_f1 = -1.0  # Lưu cả epoch đầu nếu Macro-F1 bằng 0.
-    best_epoch = 0
     print(f"\n{view} | train {len(train_loader.dataset)} | validation {len(val_loader.dataset)}")
     with log_path.open("w", newline="", encoding="utf-8") as file:
         log = csv.writer(file)
         log.writerow(["epoch", "train_loss", "val_loss", "val_accuracy", "val_macro_f1", "lr", "seconds"])
 
-        for epoch in range(1, config["epochs"] + 1):
+        for epoch in range(1, epochs + 1):
             start = perf_counter()
             lr = optimizer.param_groups[0]["lr"]
             train_loss = train_one_epoch(model, train_loader, optimizer, train_criterion, device, scaler)
@@ -132,24 +134,20 @@ def train_view(view, config, splits, classes, device, class_weights):
             print(f"Epoch {epoch:03d} | train {train_loss:.4f} | val {val_loss:.4f} | "
                   f"accuracy {accuracy:.4f} | macro-F1 {macro_f1:.4f} | {seconds}s")
 
-            # Nếu hai epoch bằng điểm, giữ checkpoint của epoch sớm hơn.
-            if macro_f1 > best_f1:
-                best_f1 = macro_f1
-                best_epoch = epoch
-                torch.save({
-                    "model_state_dict": model.state_dict(),
-                    "view": view,
-                    "class_names": classes,
-                    "class_weights": class_weights.tolist() if class_weights is not None else None,
-                    "epoch": epoch,
-                    "val_macro_f1": best_f1,
-                    "seed": seed,
-                }, checkpoint)
-
             # Cập nhật LR một lần cuối mỗi epoch, độc lập với điểm validation.
             scheduler.step()
 
-    print(f"Best epoch {best_epoch}, macro-F1 {best_f1:.4f} -> {checkpoint}")
+    # Chỉ lưu một lần khi view đã chạy đủ số epoch.
+    torch.save({
+        "model_state_dict": model.state_dict(),
+        "view": view,
+        "class_names": classes,
+        "class_weights": class_weights.tolist() if class_weights is not None else None,
+        "epoch": epochs,
+        "val_macro_f1": float(macro_f1),
+        "seed": seed,
+    }, checkpoint)
+    print(f"Final epoch {epochs}, macro-F1 {macro_f1:.4f} -> {checkpoint}")
 
 
 def main():

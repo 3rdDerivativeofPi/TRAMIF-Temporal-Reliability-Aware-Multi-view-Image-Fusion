@@ -33,7 +33,9 @@ Thư mục này phải chứa trực tiếp `rawbyte/`, `entropy/` và `sbsmi/`.
 
 ## Chọn view và chạy lại
 
-Mỗi view chạy đủ 35 epoch theo cấu hình mặc định. AdamW bắt đầu với learning rate 0,001. Sau mỗi epoch, `CosineAnnealingLR` giảm learning rate theo đường cosine và đưa về 0 sau epoch cuối. Cột `lr` trong log ghi giá trị đã dùng cho epoch đó. Macro-F1 trên validation chỉ dùng để chọn checkpoint tốt nhất.
+Mỗi view chạy đủ số epoch đặt trong `config.yaml` (mặc định là 35). Script chỉ lưu trọng số một lần sau epoch cuối. Các chỉ số validation giúp theo dõi quá trình train và không ảnh hưởng đến việc chọn trọng số.
+
+AdamW bắt đầu với learning rate 0,001. Sau mỗi epoch, `CosineAnnealingLR` giảm learning rate theo đường cosine và đưa về 0 sau epoch cuối. Cột `lr` trong log ghi giá trị đã dùng cho epoch đó.
 
 - Muốn train riêng SBSMI, đặt `views: [sbsmi]`. Cả hai file Python đều dùng danh sách này.
 - Nếu đã train xong Raw Byte, đặt `views: [entropy, sbsmi]` để chạy hai view còn lại. Đổi lại thành `views: [rawbyte, entropy, sbsmi]` trước khi xuất dự đoán cho cả ba.
@@ -47,7 +49,7 @@ Các đường dẫn dưới đây tính từ `output_dir`, mặc định là `o
 | File | Nội dung |
 | --- | --- |
 | `logs/rawbyte.csv` | Loss train, loss validation, accuracy và Macro-F1 validation, learning rate và thời gian mỗi epoch |
-| `checkpoints/rawbyte.pth` | Trọng số của epoch có Macro-F1 cao nhất trên validation |
+| `checkpoints/rawbyte.pth` | Trọng số sau epoch cuối, dùng cho inference |
 | `predictions/validation/rawbyte.npz` | Logits, embedding, nhãn và thời gian của từng mẫu validation |
 
 Để xem dự đoán đầu tiên, chạy đoạn sau từ gốc repo.

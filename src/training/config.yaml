@@ -1,0 +1,20 @@
+# Đường dẫn tương đối tính từ gốc repo. Có thể dùng đường dẫn tuyệt đối.
+dataset_root: auto  # Tìm trong data/dataset_3_views rồi đến dataset_3_views.
+metadata: data/manifests/top10_bodmas_metadata.csv  # SHA, nhãn và tập của từng mẫu.
+output_dir: outputs/training  # Nơi lưu checkpoint, log và dự đoán. Đổi khi train lại.
+
+views: [rawbyte, entropy, sbsmi]  # Thứ tự train và xuất dự đoán. Chọn [sbsmi] nếu chỉ chạy một view.
+class_weight: true  # Tăng trọng số cho họ ít mẫu. Chỉ đếm mẫu train. Tắt để dùng loss thường.
+batch_size: 64  # Số ảnh mỗi batch. Giảm xuống 32 hoặc 16 nếu GPU thiếu bộ nhớ.
+epochs: 100  # Số epoch tối đa cho mỗi view.
+learning_rate: 0.001  # Tốc độ học ban đầu của AdamW.
+weight_decay: 0.0001  # Mức giảm trọng số model ở mỗi bước AdamW.
+
+scheduler_patience: 5  # Chờ 5 epoch không cải thiện đủ, giảm LR ở lần thứ 6.
+scheduler_factor: 0.5  # Nhân LR với hệ số này mỗi lần giảm.
+early_stopping_patience: 15  # Dừng view sau 15 epoch không vượt Macro-F1 validation tốt nhất.
+
+seed: 42  # Đặt lại trước mỗi view để khởi tạo và xáo trộn dữ liệu nhất quán.
+num_workers: 0  # Số tiến trình phụ đọc ảnh. Đặt 0 để đọc trong tiến trình chính.
+mixed_precision: true  # Dùng độ chính xác hỗn hợp khi train trên CUDA. CPU bỏ qua cờ này.
+include_test: false  # Chỉ bật khi chốt thí nghiệm để inference thêm tập test. Không ảnh hưởng training.

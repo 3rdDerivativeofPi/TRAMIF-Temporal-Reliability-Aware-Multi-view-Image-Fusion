@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from src.models.malsbslcnet import MalSBSLCNet
-from training.dataset import load_config, make_loader, read_metadata
+from src.training.dataset import load_config, make_loader, read_metadata
 
 
 @torch.inference_mode()

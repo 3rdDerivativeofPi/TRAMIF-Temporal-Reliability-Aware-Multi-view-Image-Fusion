@@ -10,7 +10,7 @@ from PIL import Image
 from torch.utils.data import DataLoader, Dataset
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 VIEWS = ("rawbyte", "entropy", "sbsmi")
 
 
@@ -20,15 +20,25 @@ def load_config():
     with path.open(encoding="utf-8") as file:
         config = yaml.safe_load(file)
 
-    # Hai file .bat và lệnh chạy từ terminal đều dùng chung gốc đường dẫn.
-    for key in ("dataset_root", "metadata", "output_dir"):
-        config[key] = ROOT / config[key]
-
     if not config["views"]:
         raise ValueError("Cần chọn ít nhất một view.")
     for view in config["views"]:
         if view not in VIEWS:
             raise ValueError(f"View không hợp lệ: {view}. Chọn trong {VIEWS}")
+
+    # Notebook của nhóm lưu ảnh trong data/, bản giải nén có thể nằm ở gốc repo.
+    if config["dataset_root"] == "auto":
+        for folder in ("data/dataset_3_views", "dataset_3_views"):
+            if all((ROOT / folder / view).is_dir() for view in config["views"]):
+                config["dataset_root"] = folder
+                break
+        else:
+            raise FileNotFoundError("Set dataset_root in src/training/config.yaml to the extracted dataset_3_views folder.")
+
+    for key in ("dataset_root", "metadata", "output_dir"):
+        config[key] = ROOT / config[key]
+
+    print("Dataset:", config["dataset_root"])
     return config
 
 

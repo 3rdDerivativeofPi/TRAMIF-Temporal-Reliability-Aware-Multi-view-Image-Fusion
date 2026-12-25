@@ -11,7 +11,7 @@ from sklearn.metrics import f1_score
 from torch import nn
 
 from src.models.malsbslcnet import MalSBSLCNet
-from training.dataset import load_config, make_loader, read_metadata
+from src.training.dataset import load_config, make_loader, read_metadata
 
 
 def balanced_weights(train_rows, classes, device):

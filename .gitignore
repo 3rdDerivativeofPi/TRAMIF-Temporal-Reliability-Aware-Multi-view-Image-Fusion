@@ -258,3 +258,5 @@ runs/
 output/
 /training/outputs/
 /training/run_*/
+/src/training/outputs/
+/outputs/

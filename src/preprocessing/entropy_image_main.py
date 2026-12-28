@@ -54,8 +54,8 @@ def local_entropy_values(
     if type(stride) is not int or not 1 <= stride <= window_size:
         raise ValueError("stride must be between 1 and window_size.")
 
-    entropy_sums = [0.0] * len(data)
-    coverage_counts = [0] * len(data)
+    entropy_sums = [0.0] * len(data) # sum of bytes (in case multiple windows)
+    coverage_counts = [0] * len(data) # how many windows cover this byte
 
     for start in range(0, len(data), stride):
         stop = min(start + window_size, len(data))

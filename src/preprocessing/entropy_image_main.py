@@ -33,50 +33,6 @@ def shannon_entropy(data: bytes) -> float:
 
 
 
-def local_entropy_values(
-    data: bytes,
-    window_size: int = 256,
-    stride: int = 128,
-) -> list[float]:
-    """Return normalized local entropy for each real byte offset.
-
-    Average the normalized entropy of all windows covering an offset.
-    Use only existing bytes in short or trailing windows.
-    Stop after the first window that reaches the end of the input.
-    """
-
-    if not data:
-        raise ValueError("Input data must not be empty.")
-
-    if type(window_size) is not int or window_size <= 0:
-        raise ValueError("window_size must be a positive integer.")
-
-    if type(stride) is not int or not 1 <= stride <= window_size:
-        raise ValueError("stride must be between 1 and window_size.")
-
-    entropy_sums = [0.0] * len(data)
-    coverage_counts = [0] * len(data)
-
-    for start in range(0, len(data), stride):
-        stop = min(start + window_size, len(data))
-        window = data[start:stop]
-        normalized_entropy = shannon_entropy(window) / 8.0
-
-        for offset in range(start, stop):
-            entropy_sums[offset] += normalized_entropy
-            coverage_counts[offset] += 1
-
-        if stop == len(data):
-            break
-
-    if any(count == 0 for count in coverage_counts):
-        raise RuntimeError("Some byte offsets were not covered.")
-
-    return [
-        total / count
-        for total, count in zip(entropy_sums, coverage_counts)
-    ]
-
 
 """
 entropy_stream
@@ -100,6 +56,8 @@ class _BufferedInput:
         while len(output) < count:
             if self.position == len(self.buffer):
                 requested = min(self.chunk_size, self.remaining)
+                # if already used all buffers then read from file
+                # chunk_size is often 65536
 
                 if requested == 0:
                     raise ValueError(
@@ -108,6 +66,7 @@ class _BufferedInput:
 
                 self.buffer = self.stream.read(requested)
                 self.position = 0
+                # start getting bytes from the start of new buffer
 
                 if not self.buffer:
                     raise ValueError(
@@ -122,11 +81,14 @@ class _BufferedInput:
                 self.remaining -= len(self.buffer)
 
             available = len(self.buffer) - self.position
+            # bytes available
             take = min(count - len(output), available)
+            # bytes to take
             stop = self.position + take
 
             output.extend(self.buffer[self.position:stop])
             self.position = stop
+            # add buffer to output, then continue from stop next time
 
         return bytes(output)
 
@@ -179,44 +141,47 @@ def iter_local_entropy(
     while True:
         length = len(window)
 
-        # Reuse the already-tested entropy definition.
+        # entropy
         normalized_entropy = shannon_entropy(window) / 8.0
-        entropy_sums[:length] += normalized_entropy
+        entropy_sums[:length] += normalized_entropy # add this windows normalized entropy to each byte position it covers
         coverage_counts[:length] += 1
+        # how many windows cover each byte position
 
-        reaches_end = start + length == file_size
+        reaches_end = start + length == file_size # check if curr windows have reached last byte of file
 
-        # The next window starts at start + stride.
-        # Positions before that point cannot receive another contribution.
         finalized = length if reaches_end else stride
+        # finalize remaining positions at end of file, otherwise finalize only the first stride positions
 
         if (coverage_counts[:finalized] == 0).any():
             raise RuntimeError("An output position has no covering window.")
 
-        # Division creates a separate array, safe to retain after yielding.
+        
         values = (
             entropy_sums[:finalized]
             / coverage_counts[:finalized]
         )
         yield values
+        # calc avg entropy values
 
         if reaches_end:
             reader.finish()
             return
 
-        # Retain only positions that overlap the next window.
         carry = length - stride
+        # retain only positions that overlap the next window
 
         entropy_sums[:carry] = entropy_sums[stride:length].copy()
         coverage_counts[:carry] = coverage_counts[stride:length].copy()
+        # keep a stride-number of results, then move them to start of array
 
         entropy_sums[carry:] = 0.0
         coverage_counts[carry:] = 0
+        # clear other half of array
 
         start += stride
         new_count = min(stride, file_size - (start + carry))
-
         window = window[stride:] + reader.read_exact(new_count)
+        # read number of stride and add into array (replace zeroes)
 
 
 """
@@ -238,12 +203,12 @@ BUFFER_VALUES = BUFFER_ROWS * ROW_WIDTH
 def _add_rows(
     values,
     valid_count,
-    first_source_row,
-    source_height,
+    first_source_row, # index of first row in block
+    source_height, # total row of entire file (count pad row)
     numerator,
     denominator,
 ):
-    """Accumulate complete layout rows, including optional final padding."""
+    """Accumulate complete layout rows, including optional final padding"""
     source_rows = values.size // ROW_WIDTH
 
     if values.size % ROW_WIDTH != 0:

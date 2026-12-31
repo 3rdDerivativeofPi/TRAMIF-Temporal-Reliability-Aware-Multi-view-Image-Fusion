@@ -24,7 +24,7 @@ def _accumulate_block(
     numerator,
     denominator,
 ):
-    """Add complete source rows, including an optional padded final row."""
+    """Add complete source rows, including an optional padded final row"""
     if len(block) % ROW_WIDTH != 0:
         raise ValueError("Block must contain complete source rows.")
 

@@ -11,6 +11,6 @@ learning_rate: 0.001  # Tốc độ học ban đầu của AdamW.
 weight_decay: 0.0001  # Mức giảm trọng số model ở mỗi bước AdamW.
 
 seed: 42  # Đặt lại trước mỗi view để khởi tạo và xáo trộn dữ liệu nhất quán.
-num_workers: 0  # Số tiến trình phụ đọc ảnh. Đặt 0 để đọc trong tiến trình chính.
+num_workers: 4  # Số tiến trình phụ đọc ảnh. Đặt 0 để đọc trong tiến trình chính.
 mixed_precision: true  # Dùng độ chính xác hỗn hợp khi train trên CUDA. CPU bỏ qua cờ này.
-include_test: false  # Chỉ bật khi chốt thí nghiệm để inference thêm tập test. Không ảnh hưởng training.
+include_test: true  # Chỉ bật khi chốt thí nghiệm để inference thêm tập test. Không ảnh hưởng training.

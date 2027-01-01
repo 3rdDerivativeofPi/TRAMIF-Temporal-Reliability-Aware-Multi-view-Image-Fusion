@@ -200,6 +200,7 @@ BUFFER_ROWS = 256
 BUFFER_VALUES = BUFFER_ROWS * ROW_WIDTH
 
 
+# we cannot reuse _accumulate_block here, because it uses int64 while this uses float64
 def _add_rows(
     values,
     valid_count,
@@ -212,7 +213,7 @@ def _add_rows(
     source_rows = values.size // ROW_WIDTH
 
     if values.size % ROW_WIDTH != 0:
-        raise ValueError("Expected complete layout rows.")
+        raise ValueError("Expected complete layout rows")
 
     if not 0 < valid_count <= values.size:
         raise ValueError("Invalid number of real values.")
@@ -221,16 +222,17 @@ def _add_rows(
         source_rows,
         OUTPUT_SIZE,
         VALUES_PER_COLUMN,
-    )
+    ) # divide each row to 64 groups (4 continous bytes) for resizing
     row_sums = grouped.sum(axis=2, dtype=np.float64)
     row_counts = np.full(
         row_sums.shape,
         VALUES_PER_COLUMN,
         dtype=np.int64,
-    )
+    ) # create an array and fill them with 4 (last row will be edited if theres padded bytes)
 
     if valid_count != values.size:
         valid_last_row = valid_count - (source_rows - 1) * ROW_WIDTH
+        # calc valid bytes in last row
 
         if not 1 <= valid_last_row < ROW_WIDTH:
             raise ValueError("Only the last row may contain padding.")
@@ -238,12 +240,12 @@ def _add_rows(
         column_starts = (
             np.arange(OUTPUT_SIZE, dtype=np.int64)
             * VALUES_PER_COLUMN
-        )
+        ) # starting position of every 4-byte groups in last row
         row_counts[-1] = np.clip(
             valid_last_row - column_starts,
             0,
             VALUES_PER_COLUMN,
-        )
+        ) # min 0, max 4.
 
     first_output_row = (
         first_source_row * OUTPUT_SIZE
@@ -252,10 +254,12 @@ def _add_rows(
     last_output_row = (
         (first_source_row + source_rows) * OUTPUT_SIZE - 1
     ) // source_height
+    # get first and last output row (converted to output size)
 
     for output_row in range(first_output_row, last_output_row + 1):
         top = output_row * source_height
         bottom = (output_row + 1) * source_height
+        # top, bot of row scaled up
 
         first_row = max(
             first_source_row,
@@ -265,16 +269,17 @@ def _add_rows(
             first_source_row + source_rows,
             (bottom + OUTPUT_SIZE - 1) // OUTPUT_SIZE,
         )
+        # scale down to find rows in source that overlap this output row.
 
         row_indices = np.arange(
             first_row,
-            stop_row,
+            stop_row, # -1
             dtype=np.int64,
         )
         overlaps = (
-            np.minimum(bottom, (row_indices + 1) * OUTPUT_SIZE)
-            - np.maximum(top, row_indices * OUTPUT_SIZE)
-        )
+            np.minimum(bottom, (row_indices + 1) * OUTPUT_SIZE) # overlap end
+            - np.maximum(top, row_indices * OUTPUT_SIZE) # overlap begin
+        ) # measure how much each source row falls inside output row
 
         local_start = first_row - first_source_row
         local_stop = stop_row - first_source_row
@@ -285,10 +290,12 @@ def _add_rows(
         numerator[output_row] += (
             row_sums[local_start:local_stop] * weights
         ).sum(axis=0, dtype=np.float64)
+        # total byte (multiply weight)
 
         denominator[output_row] += (
             row_counts[local_start:local_stop] * weights
         ).sum(axis=0, dtype=np.int64)
+        # total valid byte (multiply weight)
 
 
 def stream_to_entropy_image(stream, file_size, chunk_size=65536):
@@ -325,7 +332,7 @@ def stream_to_entropy_image(stream, file_size, chunk_size=65536):
         dtype=np.int64,
     )
 
-    buffer = np.empty(BUFFER_VALUES, dtype=np.float64)
+    buffer = np.empty(BUFFER_VALUES, dtype=np.float64) # entropy values waiting to be processed
     filled = 0
     received = 0
     processed_rows = 0
@@ -345,12 +352,12 @@ def stream_to_entropy_image(stream, file_size, chunk_size=65536):
 
         while position < block.size:
             take = min(BUFFER_VALUES - filled, block.size - position)
-            buffer[filled:filled + take] = block[position:position + take]
+            buffer[filled:filled + take] = block[position:position + take] # append slice of block into buffer
 
             filled += take
             position += take
 
-            if filled == BUFFER_VALUES:
+            if filled == BUFFER_VALUES: # process completed rows when buffer is full
                 _add_rows(
                     values=buffer,
                     valid_count=filled,
@@ -380,12 +387,15 @@ def stream_to_entropy_image(stream, file_size, chunk_size=65536):
             numerator=numerator,
             denominator=denominator,
         )
+        # return a block contain all (may include padded) rows, and number of valid (actual) bytes
         processed_rows += final_rows
 
     if processed_rows != source_height:
         raise RuntimeError("Unexpected number of layout rows.")
 
     image = np.zeros_like(numerator)
+
+    # pixel with no valid bytes remain zero
     np.divide(
         numerator,
         denominator,
